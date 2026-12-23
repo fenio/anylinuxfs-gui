@@ -301,7 +301,7 @@
 					<span>Btrfs inside encrypted volume (show subvolumes)</span>
 				</label>
 			{/if}
-			<label class="flag-toggle">
+			<label class="flag-toggle" title="Ask for a passphrase or key file before mounting: use this when encryption was not detected, such as encrypted ZFS pools">
 				<input type="checkbox" bind:checked={requestUnlock} disabled={mounting || alreadyMounted} />
 				<span>Unlock with passphrase or key file</span>
 			</label>

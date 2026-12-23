@@ -25,8 +25,8 @@ interface LogsState {
 function processLine(text: string): LogLine {
 	return {
 		text,
-		isError: text.includes('ERROR'),
-		isWarn: text.includes('WARN')
+		isError: /\berror\b/i.test(text),
+		isWarn: /\bwarn(ing)?\b/i.test(text)
 	};
 }
 
