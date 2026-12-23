@@ -210,7 +210,7 @@
 	}
 </script>
 
-<div class="disk-card" class:unavailable={isUnavailable}>
+<div class={['disk-card', { unavailable: isUnavailable }]}>
 	<div class="card-main">
 		<div class="partition-info">
 			<div class="partition-device">
@@ -271,8 +271,7 @@
 						{/if}
 					</button>
 					<button
-						class="options-toggle-btn"
-						class:active={showOptions}
+						class={['options-toggle-btn', { active: showOptions }]}
 						onclick={() => (showOptions = !showOptions)}
 						disabled={mounting || alreadyMounted || $elevation.loading || $elevation.saving}
 						title="Mount options"
@@ -323,10 +322,9 @@
 			/>
 			<div class="chips">
 				{#each quickChips as chip}
-					<span class="chip-wrapper" class:active={isChipActive(chip, extraOptions)}>
+					<span class={['chip-wrapper', { active: isChipActive(chip, extraOptions) }]}>
 						<button
-							class="chip"
-							class:active={isChipActive(chip, extraOptions)}
+							class={['chip', { active: isChipActive(chip, extraOptions) }]}
 							onclick={() => toggleChip(chip)}
 							disabled={mounting || alreadyMounted}
 						>{chip}</button>
@@ -345,7 +343,7 @@
 						onkeydown={handleAddChipKeydown}
 						onblur={addChip}
 						placeholder="option"
-						use:focusOnMount
+						{@attach focusOnMount}
 					/>
 				{:else}
 					<button

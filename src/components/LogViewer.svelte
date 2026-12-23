@@ -123,9 +123,7 @@
 				<div class="virtual-content" style="transform: translateY({offsetY}px);">
 					{#each visibleLines as line, i (visibleStart + i)}
 						<div
-							class="log-line"
-							class:error={line.isError}
-							class:warn={line.isWarn}
+							class={['log-line', { error: line.isError, warn: line.isWarn }]}
 						>
 							<span class="line-number">{visibleStart + i + 1}</span>
 							<span class="line-content">{line.text}</span>
