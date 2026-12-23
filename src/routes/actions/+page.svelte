@@ -192,7 +192,7 @@
 	{:else}
 		<div class="actions-list">
 			{#each actions as action}
-				<div class="action-card" class:upstream={action.is_upstream}>
+				<div class={['action-card', { upstream: action.is_upstream }]}>
 					<div class="action-info">
 						<div class="action-header">
 							<span class="action-name">{action.name}</span>

@@ -150,7 +150,7 @@
 	</div>
 
 	{#if $disks.error}
-		{@const { summary, details } = summarizeError($disks.error)}
+		{const { summary, details } = $derived(summarizeError($disks.error))}
 		<div class="error-banner" role="alert">
 			<span class="error-icon">!</span>
 			<div class="error-content">

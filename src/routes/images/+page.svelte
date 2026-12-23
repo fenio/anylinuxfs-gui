@@ -85,7 +85,7 @@
 	{:else}
 		<div class="images-list">
 			{#each images as image}
-				<div class="image-card" class:installed={image.installed}>
+				<div class={['image-card', { installed: image.installed }]}>
 					<div class="image-info">
 						<span class="image-name">{image.name}</span>
 						{#if image.installed}
