@@ -3,12 +3,5 @@
   "extends": [
     "config:recommended"
   ],
-  "labels": ["dependencies"],
-  "packageRules": [
-    {
-      "description": "Hold TypeScript below v7 until svelte-check supports the native rewrite",
-      "matchPackageNames": ["typescript"],
-      "allowedVersions": "<7"
-    }
-  ]
+  "labels": ["dependencies"]
 }

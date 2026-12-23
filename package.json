@@ -30,11 +30,12 @@
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.0",
     "@sveltejs/kit": "^3.0.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7",
     "@tauri-apps/cli": "^2",
     "svelte": "^5.55.4",
     "svelte-check": "^4.7.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vite": "^8"
   },
   "allowScripts": {
