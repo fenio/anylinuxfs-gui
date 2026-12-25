@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::sync::OnceLock;
 use crate::elevation::{
-    execute_in_terminal, ElevationMode, ElevationState, TerminalExecutionError,
+    child_process_ids, execute_in_terminal, process_identity, ElevationMode, ElevationState, TerminalExecutionError,
     TerminalInteraction,
 };
 
@@ -282,6 +282,17 @@ fn execute_direct(args: &[&str], passphrase: Option<&str>) -> Result<String, Str
     }
 }
 
+const ASKPASS_PREFIX: &str = "anylinuxfs-askpass-";
+
+/// True once sudo has authenticated and is running the command as its child.
+/// Killing sudo after that would orphan the root command, not stop it.
+fn sudo_command_started(sudo_pid: u32) -> bool {
+    child_process_ids(sudo_pid)
+        .into_iter()
+        .filter_map(process_identity)
+        .any(|identity| !identity.contains(ASKPASS_PREFIX))
+}
+
 /// Try sudo via native PAM auth (handles cached credentials, Touch ID, Apple Watch)
 /// Returns None if auth fails/unavailable, falling back to askpass dialog
 fn try_sudo_native(cli_path: &Path, args: &[&str], passphrase: Option<&str>) -> Option<Result<String, String>> {
@@ -305,9 +316,11 @@ fn try_sudo_native(cli_path: &Path, args: &[&str], passphrase: Option<&str>) -> 
 
     let mut child = cmd.spawn().ok()?;
 
-    // Native auth (cached creds, biometric) is fast — give it 10 seconds
+    // Native auth (cached creds, biometric) is fast — give it 10 seconds.
+    // The command itself may take much longer, e.g. to download the VM image.
     let timeout = Duration::from_secs(10);
     let start = Instant::now();
+    let mut command_started = false;
 
     loop {
         match child.try_wait() {
@@ -336,10 +349,13 @@ fn try_sudo_native(cli_path: &Path, args: &[&str], passphrase: Option<&str>) -> 
                 return Some(Err(sanitize_error(&stdout, &stderr)));
             }
             Ok(None) => {
-                if start.elapsed() > timeout {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return None; // Timeout — fall back to askpass
+                if !command_started && start.elapsed() > timeout {
+                    command_started = sudo_command_started(child.id());
+                    if !command_started {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return None; // Timeout — fall back to askpass
+                    }
                 }
                 std::thread::sleep(Duration::from_millis(100));
             }
@@ -394,9 +410,10 @@ fn execute_with_sudo(args: &[&str], passphrase: Option<&str>, silent: bool) -> R
     let mut child = cmd.spawn()
         .map_err(|e| format!("Failed to execute sudo: {}", e))?;
 
-    // Wait for process with timeout (30 seconds for mount operations)
+    // Allow 30 seconds to enter the password; the command itself is not limited
     let timeout = Duration::from_secs(30);
     let start = Instant::now();
+    let mut command_started = false;
 
     loop {
         match child.try_wait() {
@@ -429,12 +446,14 @@ fn execute_with_sudo(args: &[&str], passphrase: Option<&str>, silent: bool) -> R
             }
             Ok(None) => {
                 // Process still running
-                if start.elapsed() > timeout {
-                    // Timeout - kill the process
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    let _ = fs::remove_file(&askpass_script);
-                    return Err("Command timed out".to_string());
+                if !command_started && start.elapsed() > timeout {
+                    command_started = sudo_command_started(child.id());
+                    if !command_started {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        let _ = fs::remove_file(&askpass_script);
+                        return Err("Administrator authentication timed out".to_string());
+                    }
                 }
                 std::thread::sleep(Duration::from_millis(100));
             }
@@ -458,7 +477,7 @@ osascript -e 'Tell application "System Events" to display dialog "anylinuxfs req
 
     // Use tempfile for a cryptographically random filename, preventing symlink attacks
     let mut file = tempfile::Builder::new()
-        .prefix("anylinuxfs-askpass-")
+        .prefix(ASKPASS_PREFIX)
         .suffix(".sh")
         .tempfile()
         .map_err(|e| format!("Failed to create askpass script: {}", e))?;
@@ -481,6 +500,28 @@ osascript -e 'Tell application "System Events" to display dialog "anylinuxfs req
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn auth_timeout_only_applies_before_the_command_starts() {
+        let dir = tempfile::tempdir().unwrap();
+        let askpass = dir.path().join(format!("{}test.sh", ASKPASS_PREFIX));
+        fs::write(&askpass, "sleep 5; :").unwrap();
+        for (script, started) in [
+            ("exec sleep 5".to_string(), false),
+            (format!("/bin/sh '{}'; :", askpass.display()), false),
+            ("sleep 5; :".to_string(), true),
+        ] {
+            let mut sudo = Command::new("/bin/sh").args(["-c", &script]).spawn().unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+            let children = child_process_ids(sudo.id());
+            assert_eq!(sudo_command_started(sudo.id()), started, "{}", script);
+            let _ = sudo.kill();
+            let _ = sudo.wait();
+            for child in children {
+                let _ = Command::new("/bin/kill").arg(child.to_string()).status();
+            }
+        }
+    }
 
     #[test]
     fn key_file_unlock_failures_have_an_actionable_error() {
