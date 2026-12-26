@@ -14,7 +14,7 @@ use crate::elevation::{
     ElevationMode, ElevationState, TerminalInteraction,
     INTERACTIVE_ELEVATION_TIMEOUT_SECS,
 };
-use crate::paths::{COMMAND_TIMEOUT_SECS, MOUNT_TIMEOUT_SECS};
+use crate::paths::{COMMAND_TIMEOUT_SECS, MOUNT_SETTLE_SECS, MOUNT_TIMEOUT_SECS};
 
 /// Validate device path to prevent command injection
 /// Device must start with /dev/, raid:, or lvm: and contain only safe characters
@@ -755,6 +755,7 @@ pub async fn mount_disk(
         MOUNT_TIMEOUT_SECS
     };
     let retries = mount_timeout_secs * 2;
+    let mut settle_retries = MOUNT_SETTLE_SECS * 2;
     for i in 0..retries {
         if i > 0 {
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -806,6 +807,17 @@ pub async fn mount_disk(
                 MountOutcome::Mounted,
                 Some("Mounted successfully".to_string()),
             ));
+        }
+
+        if mount_command_succeeded {
+            settle_retries -= 1;
+            if settle_retries == 0 {
+                let _ = app.emit("status-changed", ());
+                return Ok(MountCommandResult::new(
+                    MountOutcome::Failed,
+                    "The mount command finished, but the filesystem did not appear as mounted. Check the logs for details.".to_string(),
+                ));
+            }
         }
     }
 

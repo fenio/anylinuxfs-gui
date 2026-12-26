@@ -69,5 +69,8 @@ pub fn get_log_path() -> PathBuf {
 /// Command timeout in seconds for blocking operations
 pub const COMMAND_TIMEOUT_SECS: u64 = 30;
 
-/// Mount timeout in seconds (longer for initial VM startup)
-pub const MOUNT_TIMEOUT_SECS: u64 = 60;
+/// Mount timeout in seconds (the first mount may download the VM image)
+pub const MOUNT_TIMEOUT_SECS: u64 = 300;
+
+/// How long a finished mount command may take to show up in `anylinuxfs status`
+pub const MOUNT_SETTLE_SECS: u64 = 60;

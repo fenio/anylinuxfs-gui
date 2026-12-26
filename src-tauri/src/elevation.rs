@@ -746,7 +746,7 @@ fn wait_for_terminal_session_pid(session: &TerminalSession, timeout: Duration) -
     }
 }
 
-fn child_process_ids(parent_pid: u32) -> Vec<u32> {
+pub(crate) fn child_process_ids(parent_pid: u32) -> Vec<u32> {
     let output = Command::new("/usr/bin/pgrep")
         .args(["-P", &parent_pid.to_string()])
         .output();
@@ -786,7 +786,7 @@ fn signal_processes(pids: &[u32], signal: &str) {
     }
 }
 
-fn process_identity(pid: u32) -> Option<String> {
+pub(crate) fn process_identity(pid: u32) -> Option<String> {
     let output = Command::new("/bin/ps")
         .args(["-p", &pid.to_string(), "-o", "lstart=", "-o", "command="])
         .output()
